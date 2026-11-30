@@ -44,7 +44,7 @@ other clouds. **All clouds** remains the default.
   Also check licensing and policy prerequisites. The builder doesn't access
   your tenant or treat an announcement as proof of tenant availability.
 - To include approved references in an **internal** deck, choose
-  **Sources → Roadmap + agency-verified references**. Enter only the notice
+  **Sources → Roadmap + agency Message Center IDs (GCC customers only)**. Enter only the notice
   ID, confirm its cloud scope, and check the attestation. IDs stay in page
   memory until reload and are only used in the local deck. The internal appendix
   is separate from the public Roadmap counts and dates. Shared references are
@@ -57,16 +57,16 @@ The source document is authoritative.
 
 ## Message Center sources
 
-In **All clouds**, the Message Center options use the public DeltaPulse
-aggregate. Those summaries are not the reader's own tenant notices. In GCC
-mode, **Message Center only (GCC Moderate tenant)** uses a separate snapshot
-from the GCC Moderate tenant configured for the site, for GCC Moderate
-customers only. It does not read the visitor's tenant. Commercial customers
-should check their own Microsoft 365 admin center. The source is labeled in
-the deck when it contains Message Center items.
+Commercial and higher education customers should download the **Roadmap only**
+option. Any option that includes Message Center is for GCC customers only.
+
+With **All clouds** selected, Message Center options use DeltaPulse summaries.
+With a GCC cloud selected, **Message Center only (GCC customers only)** uses
+the GCC Moderate tenant snapshot configured for this site. Neither source reads
+the visitor's tenant. Decks that include Message Center notices identify the source.
 
 This is a separate, opt-in data source, different from everything else on this
-page. Choose **Sources → Message Center only (GCC Moderate tenant)** after
+page. Choose **Sources → Message Center only (GCC customers only)** after
 selecting a GCC cloud to use it.
 
 - **What it is:** the actual Message Center notices from *this* tenant,
@@ -130,7 +130,7 @@ a Graph app-only token, and calls
 
 To confirm daily refresh on the live page:
 1. Check the **Data** panel for the public snapshot timestamp.
-2. Switch to **Cloud → Applies to GCC Moderate** and **Sources → Message Center only (GCC Moderate tenant)**.
+2. Switch to **Cloud → Applies to GCC Moderate** and **Sources → Message Center only (GCC customers only)**.
 3. Check the status line for the Message Center snapshot time, tenant label, and fetched-record count.
 
 ## Not an official Microsoft deliverable

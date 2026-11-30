@@ -15,7 +15,7 @@
 </script>
 <title>Copilot Roadmap Deck Builder</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e2761'/%3E%3Cpath d='M8 21V11h3.2l2.6 6.2L16.4 11h3.2v10h-2.3v-6.6l-2.2 5.2h-1.6l-2.2-5.2V21z' fill='%23cadcfc'/%3E%3C/svg%3E" />
-<meta name="description" content="Pick a date range and generate a Microsoft 365 Copilot product roadmap deck from public Microsoft 365 Roadmap and Message Center data." />
+<meta name="description" content="Generate a Microsoft 365 Copilot Roadmap deck. Commercial and higher education customers: download the Roadmap only option. Message Center options are for GCC customers only." />
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" integrity="sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -310,11 +310,11 @@
           Sources
         </label>
         <select id="sourceFilter" aria-describedby="sourceHint">
-          <option value="both">Roadmap + Message Center (public aggregate)</option>
-          <option value="roadmap">Roadmap only</option>
-          <option value="messages">Message Center only (public aggregate)</option>
+          <option value="both">Roadmap + Message Center (GCC customers only)</option>
+          <option value="roadmap" selected>Roadmap only</option>
+          <option value="messages">Message Center only (GCC customers only)</option>
         </select>
-        <span class="field-hint" id="sourceHint">The aggregate is not your tenant's Message Center. The tenant feed is for GCC Moderate customers only; commercial customers should check their own Microsoft 365 admin center.</span>
+        <span class="field-hint" id="sourceHint">Commercial and higher education customers: download the <strong>Roadmap only</strong> option. Any option that includes Message Center is for GCC customers only.</span>
       </div>
       <div>
         <label class="field" for="cloudFilter">Cloud</label>
@@ -333,7 +333,7 @@
       <button type="button" class="secondary" id="gccRetry" hidden>Retry GCC data</button>
     </div>
     <div class="scope-box notes" id="gccMcGuidance" hidden>
-      <p><strong>GCC Moderate tenant Message Center — for GCC Moderate customers only.</strong> This snapshot is from the tenant configured for this site, not from your organization. Commercial customers should check their own Microsoft 365 admin center. The Copilot-related notice text in this snapshot is publicly visible.</p>
+      <p><strong>GCC Moderate tenant Message Center.</strong> This snapshot is from the tenant configured for this site, not from your organization. The Copilot-related notice text in this snapshot is publicly visible.</p>
       <p id="gccMcStatus" class="status" role="status"></p>
       <button type="button" class="secondary" id="gccMcRetry" hidden>Retry Message Center data</button>
     </div>
@@ -382,7 +382,7 @@
     <h2 id="h-about">About this tool</h2>
     <p class="disclaimer">
       <strong>Not an official Microsoft deliverable.</strong>
-      This tool uses public Roadmap data, aggregated Message Center summaries, and a separately labeled GCC Moderate tenant snapshot.
+      Commercial and higher education customers should download the <strong>Roadmap only</strong> option. Message Center options are for GCC customers only.
       It is an independent summary of published information, not an official Microsoft
       roadmap deck. Check anything customer-facing against the official source before you send it.
     </p>
@@ -427,15 +427,14 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
   var FALLBACK_SECTION = "Other Updates";
   var GCC_AGENCY_SOURCE = "gcc-agency";
   var GCC_MC_SOURCE = "gcc-messagecenter";
-  var AGGREGATE_MC_OPTION = "Message Center only (public aggregate)";
-  var AGGREGATE_MC_HINT = "The aggregate is not your tenant's Message Center. The tenant feed is for GCC Moderate customers only; commercial customers should check their own Microsoft 365 admin center.";
+  var ROADMAP_ONLY_GUIDANCE = "Commercial and higher education customers: download the Roadmap only option.";
   var GCC_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
   var GCC_DATA = null;
   var gccLoadState = "idle";
   var GCC_MC_DATA = null;
   var gccMcLoadState = "idle";
   var agencies = [];
-  var previousCloud = "all", previousSource = "both";
+  var previousCloud = "all", previousSource = "roadmap";
   var isBuilding = false;
 
   // ------------------------------------------------------------------ helpers
@@ -466,7 +465,7 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
   function messageCenterLabel(usingGccMc, tenantLabel) {
     return usingGccMc
       ? "Message Center: GCC Moderate customers only" + (tenantLabel ? " | Source: " + tenantLabel : "")
-      : "Message Center: public aggregate, not your tenant's notices";
+      : "Message Center: GCC customers only";
   }
   function noticeExcerpt(text) {
     var plain = String(text || "").replace(/\s+/g, " ").trim();
@@ -633,28 +632,19 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
     var gcc = isGcc(scope);
     var wasGcc = isGcc(previousCloud);
     var source = $("sourceFilter");
-    var messagesOption = source.querySelector('option[value="messages"]');
     if (gcc !== wasGcc) {
       if (gcc) previousSource = source.value;
       source.options[0].hidden = source.options[0].disabled = gcc;
       var agencyOption = source.querySelector('option[value="' + GCC_AGENCY_SOURCE + '"]');
-      if (gcc && !agencyOption) source.add(new Option("Roadmap + agency-verified references", GCC_AGENCY_SOURCE));
+      if (gcc && !agencyOption) source.add(new Option("Roadmap + agency Message Center IDs (GCC customers only)", GCC_AGENCY_SOURCE));
       if (!gcc && agencyOption) agencyOption.remove();
       var mcOption = source.querySelector('option[value="' + GCC_MC_SOURCE + '"]');
       if (mcOption) mcOption.remove();
-      if (messagesOption) {
-        messagesOption.hidden = false;
-        messagesOption.disabled = false;
-        messagesOption.textContent = gcc ? "Message Center only (GCC Moderate tenant)" : AGGREGATE_MC_OPTION;
-      }
       if (gcc && (previousSource === "messages" || previousSource === GCC_MC_SOURCE)) {
         source.value = "messages";
       } else {
         source.value = gcc ? "roadmap" : previousSource;
       }
-      $("sourceHint").textContent = gcc
-        ? "For GCC Moderate customers only. Notices are from the tenant configured for this site, not your organization. Commercial customers should check their own Microsoft 365 admin center."
-        : AGGREGATE_MC_HINT;
       $("keywordHint").textContent = gcc
         ? "Search by product, title, or Roadmap ID. The Copilot keyword also checks whether the source description mentions Copilot."
         : "An item matches if any keyword appears in its product, title, or description.";
@@ -822,6 +812,8 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
     });
 
     var newCount = matched.filter(function (x) { return x.isNew; }).length;
+    var hasMessages = matched.some(function (item) { return item.kind === "Message Center"; });
+    var hasRoadmap = matched.some(function (item) { return item.kind === "Roadmap"; });
 
     return {
       mode: mode,
@@ -834,11 +826,11 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
       newCount: newCount,
       updatedCount: matched.length - newCount,
       sections: sections,
-      mcLabel: matched.some(function (item) { return item.kind === "Message Center"; })
-        ? messageCenterLabel(usingGccMc, dataset.tenantLabel) : "",
+      mcLabel: hasMessages ? messageCenterLabel(usingGccMc, dataset.tenantLabel) : "",
       sources: usingGccMc
         ? ["GCC Moderate tenant Message Center snapshot (Microsoft Graph; filtered to Copilot-related notices)"]
-        : (gcc ? ["Microsoft 365 Roadmap (first-party public feed)"] : dataset.sources),
+        : (gcc ? ["Microsoft 365 Roadmap (first-party public feed)"]
+          : (hasRoadmap ? ["Microsoft 365 Roadmap via DeltaPulse"] : []).concat(hasMessages ? ["DeltaPulse Message Center summaries"] : [])),
       generatedAt: new Date().toISOString(),
       dataGeneratedAt: dataset.generatedAt
     };
@@ -1035,7 +1027,7 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
         x: M, y: 5.86, w: W - M * 2, h: 0.33, fontFace: "Calibri", fontSize: 17, bold: true, color: ICE, margin: 0
       });
       if (data.agencyRefs.length) {
-        s1.addText("Internal agency use: contains tenant-verified Message Center references.", {
+        s1.addText("GCC customers only: contains internal agency Message Center references.", {
           x: M, y: 6.25, w: W - M * 2, h: 0.3, fontFace: "Calibri", fontSize: 13.5, color: WHITE, margin: 0
         });
       }
@@ -1048,7 +1040,7 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
     s1.addText(
       "Built " + new Date(data.generatedAt).toLocaleString("en-US") +
       (data.usingGccMc ? " from the configured GCC Moderate tenant snapshot."
-        : (data.mcLabel ? " from public Roadmap and/or aggregated Message Center data." : " from the public Microsoft 365 Roadmap.")) +
+        : (data.mcLabel ? " from DeltaPulse data." : " from the public Microsoft 365 Roadmap.")) +
       " Not an official Microsoft deck.",
       { x: M, y: 7.0, w: W - M * 2, h: 0.35, fontFace: "Calibri", fontSize: 10, color: "8FA4CC", margin: 0 }
     );
@@ -1186,16 +1178,17 @@ import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
         "Public Message Center posts are excluded from this Roadmap export." +
           (data.agencyRefs.length ? " The appendix contains only agency-confirmed references; they are not counted as roadmap items." : "")
       );
+      if (data.agencyRefs.length) bullets.push(ROADMAP_ONLY_GUIDANCE);
       if (data.stale) bullets.push("Snapshot was more than 3 days old when built. Recheck the official Roadmap before sharing.");
     } else if (data.usingGccMc) {
       bullets.push(
         data.mcLabel + ". These notices do not come from the reader's organization.",
         "Notice excerpts are from the configured tenant's Message Center. Confirm they are appropriate to share before distributing this deck.",
-        "Commercial customers: check Health > Message center in your own Microsoft 365 admin center."
+        ROADMAP_ONLY_GUIDANCE
       );
       if (data.stale) bullets.push("Snapshot was more than 3 days old when built. Recheck the admin center before sharing.");
     } else if (data.mcLabel) {
-      bullets.push(data.mcLabel + ". Verify applicability in your own Microsoft 365 admin center.");
+      bullets.push(data.mcLabel + ". Verify applicability in your own Microsoft 365 admin center.", ROADMAP_ONLY_GUIDANCE);
     }
     sN.addText(bullets.map(function (b, i) {
       return { text: b, options: { bullet: { code: "2022", color: ICE }, breakLine: i < bullets.length - 1, paraSpaceAfter: 14 } };
