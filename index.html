@@ -308,13 +308,13 @@
       <div>
         <label class="field" for="sourceFilter">
           Sources
-          <span class="field-hint" id="sourceHint">Message Center items add admin-facing change notices.</span>
         </label>
         <select id="sourceFilter" aria-describedby="sourceHint">
-          <option value="both">Roadmap and Message Center</option>
+          <option value="both">Roadmap + Message Center (public aggregate)</option>
           <option value="roadmap">Roadmap only</option>
-          <option value="messages">Message Center only</option>
+          <option value="messages">Message Center only (public aggregate)</option>
         </select>
+        <span class="field-hint" id="sourceHint">The aggregate is not your tenant's Message Center. The tenant feed is for GCC Moderate customers only; commercial customers should check their own Microsoft 365 admin center.</span>
       </div>
       <div>
         <label class="field" for="cloudFilter">Cloud</label>
@@ -333,7 +333,7 @@
       <button type="button" class="secondary" id="gccRetry" hidden>Retry GCC data</button>
     </div>
     <div class="scope-box notes" id="gccMcGuidance" hidden>
-      <p><strong>Real Message Center notices from your GCC Moderate tenant.</strong> These are full notice bodies pulled daily from this tenant's own Message Center via Microsoft Graph (app-only, certificate authentication), filtered to notices that mention Copilot. Unlike every other data source here, this content is tenant-specific and is committed in full to this public repository and site.</p>
+      <p><strong>GCC Moderate tenant Message Center — for GCC Moderate customers only.</strong> This snapshot is from the tenant configured for this site, not from your organization. Commercial customers should check their own Microsoft 365 admin center. The Copilot-related notice text in this snapshot is publicly visible.</p>
       <p id="gccMcStatus" class="status" role="status"></p>
       <button type="button" class="secondary" id="gccMcRetry" hidden>Retry Message Center data</button>
     </div>
@@ -382,7 +382,7 @@
     <h2 id="h-about">About this tool</h2>
     <p class="disclaimer">
       <strong>Not an official Microsoft deliverable.</strong>
-      This deck is assembled from the public Microsoft 365 Roadmap and Message Center feeds.
+      This tool uses public Roadmap data, aggregated Message Center summaries, and a separately labeled GCC Moderate tenant snapshot.
       It is an independent summary of published information, not an official Microsoft
       roadmap deck. Check anything customer-facing against the official source before you send it.
     </p>
@@ -401,6 +401,7 @@
 <script type="module">
 import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTags, roadmapLink,
   agencyReference, matchingAgencyReferences } from "./scripts/gcc.mjs";
+import { DETAIL, detailPages } from "./scripts/deck-layout.mjs";
 
 (function () {
   "use strict";
@@ -426,6 +427,8 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
   var FALLBACK_SECTION = "Other Updates";
   var GCC_AGENCY_SOURCE = "gcc-agency";
   var GCC_MC_SOURCE = "gcc-messagecenter";
+  var AGGREGATE_MC_OPTION = "Message Center only (public aggregate)";
+  var AGGREGATE_MC_HINT = "The aggregate is not your tenant's Message Center. The tenant feed is for GCC Moderate customers only; commercial customers should check their own Microsoft 365 admin center.";
   var GCC_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
   var GCC_DATA = null;
   var gccLoadState = "idle";
@@ -448,10 +451,26 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
   function fmtLong(s) {
     return parseISO(s).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   }
-  function truncate(t, max) {
-    if (!t) return "";
-    var c = String(t).replace(/\s+/g, " ").trim();
-    return c.length > max ? c.slice(0, max - 1).replace(/\s+$/, "") + "\u2026" : c;
+  var W = 13.33, M = 0.6;
+  var textMeasure = document.createElement("canvas").getContext("2d");
+  function itemPages(items) {
+    var deckItems = items.map(function (item) {
+      return item.kind === "Message Center" ? { ...item, description: noticeExcerpt(item.description) } : item;
+    });
+    return detailPages(deckItems, function (text, style) {
+      // Measure in slide points, with spare width for PowerPoint font substitutions.
+      textMeasure.font = (style.bold ? "bold " : "") + style.fontSize + "px Calibri, Arial, sans-serif";
+      return textMeasure.measureText(text).width <= (W - M * 2 - 0.45) * 72;
+    });
+  }
+  function messageCenterLabel(usingGccMc, tenantLabel) {
+    return usingGccMc
+      ? "Message Center: GCC Moderate customers only" + (tenantLabel ? " | Source: " + tenantLabel : "")
+      : "Message Center: public aggregate, not your tenant's notices";
+  }
+  function noticeExcerpt(text) {
+    var plain = String(text || "").replace(/\s+/g, " ").trim();
+    return plain.length > 175 ? plain.slice(0, 174).trimEnd() + "\u2026" : plain;
   }
   function sectionFor(text) {
     for (var i = 0; i < SECTION_RULES.length; i++) {
@@ -626,7 +645,7 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
       if (messagesOption) {
         messagesOption.hidden = false;
         messagesOption.disabled = false;
-        messagesOption.textContent = gcc ? "Message Center only (your GCC Moderate tenant)" : "Message Center only";
+        messagesOption.textContent = gcc ? "Message Center only (GCC Moderate tenant)" : AGGREGATE_MC_OPTION;
       }
       if (gcc && (previousSource === "messages" || previousSource === GCC_MC_SOURCE)) {
         source.value = "messages";
@@ -634,8 +653,8 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
         source.value = gcc ? "roadmap" : previousSource;
       }
       $("sourceHint").textContent = gcc
-        ? "In GCC, \"Message Center only\" uses notices pulled from your own tenant (not public Roadmap records)."
-        : "Message Center items add admin-facing change notices.";
+        ? "For GCC Moderate customers only. Notices are from the tenant configured for this site, not your organization. Commercial customers should check their own Microsoft 365 admin center."
+        : AGGREGATE_MC_HINT;
       $("keywordHint").textContent = gcc
         ? "Search by product, title, or Roadmap ID. The Copilot keyword also checks whether the source description mentions Copilot."
         : "An item matches if any keyword appears in its product, title, or description.";
@@ -776,11 +795,12 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
       matched.push({
         key: it.key, kind: it.kind, referenceId: it.referenceId,
         title: it.title, product: it.product, status: it.status,
-        description: (gcc && !usingGccMc) ? (it.platforms?.length ? "Platforms: " + it.platforms.join(", ") : "") : it.description,
+        description: it.description,
+        platforms: gcc && !usingGccMc && it.platforms?.length ? "Platforms: " + it.platforms.join(", ") : "",
         releaseDate: (gcc && !usingGccMc) ? monthLabel(it.releaseMonth) : it.releaseDate,
         gccTag: (gcc && !usingGccMc) ? (tags.length === 1 ? "GCC-only record" : "GCC + other clouds") : "",
         gccNote: (gcc && !usingGccMc) ? it.gccNote : "",
-        link: usingGccMc ? it.link : null,
+        link: it.kind === "Roadmap" ? roadmapLink(it.referenceId) : (usingGccMc ? it.link : null),
         isNew: isNew, section: sectionFor(it.product + " " + it.title)
       });
     }
@@ -814,8 +834,10 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
       newCount: newCount,
       updatedCount: matched.length - newCount,
       sections: sections,
+      mcLabel: matched.some(function (item) { return item.kind === "Message Center"; })
+        ? messageCenterLabel(usingGccMc, dataset.tenantLabel) : "",
       sources: usingGccMc
-        ? ["Your Microsoft 365 GCC Moderate tenant Message Center (Microsoft Graph, app-only, filtered to Copilot-relevant notices)"]
+        ? ["GCC Moderate tenant Message Center snapshot (Microsoft Graph; filtered to Copilot-related notices)"]
         : (gcc ? ["Microsoft 365 Roadmap (first-party public feed)"] : dataset.sources),
       generatedAt: new Date().toISOString(),
       dataGeneratedAt: dataset.generatedAt
@@ -856,14 +878,14 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
         setStatus($("gccMcStatus"), "warn", "No Copilot-relevant Message Center notices are published yet. Either none exist right now in this tenant, or the daily job hasn't run with its secrets configured. See README.md.");
       } else if (whenMc) {
         setStatus($("gccMcStatus"), staleMc ? "warn" : "ok",
-          GCC_MC_DATA.count + " Copilot-relevant Message Center notice(s) from your tenant. Snapshot: " + whenMc.toLocaleString() +
+          GCC_MC_DATA.count + " Copilot-relevant Message Center notice(s) from the configured GCC Moderate tenant. Snapshot: " + whenMc.toLocaleString() +
           (GCC_MC_DATA.tenantLabel ? ". Tenant: " + GCC_MC_DATA.tenantLabel : "") +
           (Number.isFinite(GCC_MC_DATA.fetchedCount) ? ". Graph records fetched: " + GCC_MC_DATA.fetchedCount : "") +
           (staleMc ? ". More than 3 days old. Recheck the admin center before sharing." : "."));
       } else if (gccMcLoadState === "error") {
         setStatus($("gccMcStatus"), "err", "Real Message Center data is unavailable. No other feed is substituted.");
       } else {
-        setStatus($("gccMcStatus"), null, "Loading Message Center data from your tenant\u2026");
+        setStatus($("gccMcStatus"), null, "Loading the GCC Moderate Message Center snapshot\u2026");
       }
     }
     var res = build();
@@ -916,7 +938,7 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
     html += "</tbody></table>";
 
     var slides = 2 + res.sections.length * 1 + res.sections.reduce(function (a, s) {
-      return a + Math.ceil(s.items.length / 6);
+      return a + itemPages(s.items).length;
     }, 0) + 1 + Math.ceil(res.agencyRefs.length / 8);
     html += '<p class="notes" style="margin-top:.9rem">Approximately ' + slides + " slides.</p>";
 
@@ -925,7 +947,7 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
       var caption = document.createElement("p");
       caption.className = "notes";
       caption.textContent = res.usingGccMc
-        ? res.cloudLabel + " \u00b7 real Message Center notices from your tenant \u00b7 full notice text below and in the generated deck."
+        ? res.mcLabel + " \u00b7 Full notice text below; the deck includes excerpts."
         : res.cloudLabel + " \u00b7 " + res.agencyRefs.length +
           " agency Message Center reference(s) in the internal appendix, not in the counts above.";
       host.prepend(caption);
@@ -938,7 +960,7 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
         section.items.forEach(function (item) {
           var li = document.createElement("li");
           var link = document.createElement("a");
-          link.href = res.usingGccMc ? item.link : roadmapLink(item.referenceId);
+          link.href = item.link;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           link.textContent = item.title + " (#" + item.referenceId + ")";
@@ -986,7 +1008,6 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
     pptx.title = "Microsoft 365 Copilot - Product Roadmap" + (data.gcc ? " - GCC Moderate" : "");
     pptx.lang = "en-US";
 
-    var W = 13.33, M = 0.6;
     var forward = data.mode === "release";
 
     // --- Title ---
@@ -1019,9 +1040,15 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
         });
       }
     }
+    if (data.mcLabel) {
+      s1.addText(data.mcLabel, {
+        x: M, y: 6.25, w: W - M * 2, h: 0.38, fontFace: "Calibri", fontSize: 14, bold: true, color: ICE, margin: 0
+      });
+    }
     s1.addText(
       "Built " + new Date(data.generatedAt).toLocaleString("en-US") +
-      (data.gcc ? " from the public Microsoft 365 Roadmap." : " from public Microsoft 365 Roadmap & Message Center data.") +
+      (data.usingGccMc ? " from the configured GCC Moderate tenant snapshot."
+        : (data.mcLabel ? " from public Roadmap and/or aggregated Message Center data." : " from the public Microsoft 365 Roadmap.")) +
       " Not an official Microsoft deck.",
       { x: M, y: 7.0, w: W - M * 2, h: 0.35, fontFace: "Calibri", fontSize: 10, color: "8FA4CC", margin: 0 }
     );
@@ -1044,28 +1071,27 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
     });
 
     // --- Sections ---
-    var PER = 6;
     data.sections.forEach(function (sec) {
       var d = pptx.addSlide();
       d.background = { color: NAVY };
       d.addText(sec.name, { x: M, y: 3.0, w: W - M * 2, h: 1.2, fontFace: "Georgia", fontSize: 34, bold: true, color: WHITE, margin: 0 });
       d.addText(sec.items.length + " items  \u2022  " + sec.newCount + " new", { x: M, y: 4.25, w: W - M * 2, h: 0.5, fontFace: "Calibri", fontSize: 16, color: ICE, margin: 0 });
 
-      for (var start = 0; start < sec.items.length; start += PER) {
-        var chunk = sec.items.slice(start, start + PER);
+      var pages = itemPages(sec.items);
+      pages.forEach(function (chunk, pageIndex) {
         var sl = pptx.addSlide();
         sl.background = { color: WHITE };
         sl.addText(sec.name, { x: M, y: 0.4, w: W - M * 2 - 1.2, h: 0.55, fontFace: "Calibri", fontSize: 20, bold: true, color: NAVY, margin: 0 });
-        if (sec.items.length > PER) {
-          sl.addText((Math.floor(start / PER) + 1) + " of " + Math.ceil(sec.items.length / PER), {
+        if (pages.length > 1) {
+          sl.addText((pageIndex + 1) + " of " + pages.length, {
             x: W - M - 1.2, y: 0.45, w: 1.2, h: 0.45, fontFace: "Calibri", fontSize: 11, color: MUTED, align: "right", margin: 0
           });
         }
 
-        var rowH = (7.5 - 1.2 - 0.3) / PER;
-        chunk.forEach(function (item, idx) {
-          var y = 1.15 + idx * rowH;
-          sl.addShape(pptx.ShapeType.line, { x: M, y: y + rowH - 0.08, w: W - M * 2, h: 0, line: { color: "E8EAF0", width: 1 } });
+        var y = DETAIL.top;
+        chunk.forEach(function (row) {
+          var item = row.item;
+          sl.addShape(pptx.ShapeType.line, { x: M, y: y + row.height - 0.06, w: W - M * 2, h: 0, line: { color: "E8EAF0", width: 1 } });
 
           var badgeW = 1.35;
           sl.addShape(pptx.ShapeType.roundRect, { x: M, y: y + 0.04, w: badgeW, h: 0.28, rectRadius: 0.06, fill: { color: statusColor(item.status) }, line: { type: "none" } });
@@ -1088,16 +1114,33 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
           if (item.gccTag) {
             sl.addText(item.gccTag, { x: 6.05, y: y + 0.04, w: 3.2, h: 0.28, fontFace: "Calibri", fontSize: 10, color: MUTED, bold: true, margin: 0 });
           }
-          var refUrl = item.kind === "Message Center" ? item.link : (data.gcc ? roadmapLink(item.referenceId) : null);
-          sl.addText(ref, {
-            x: W - M - 1.6, y: y + 0.04, w: 1.6, h: 0.28, fontFace: "Calibri", fontSize: 9, color: MUTED,
-            align: "right", valign: "middle", margin: 0, ...(refUrl ? { hyperlink: { url: refUrl } } : {})
+          sl.addText(ref + (row.continued ? " (continued)" : ""), {
+            x: W - M - 2.4, y: y + 0.04, w: 2.4, h: 0.28, fontFace: "Calibri", fontSize: 10, color: MUTED,
+            align: "right", valign: "middle", margin: 0,
+            ...(item.link ? { hyperlink: { url: item.link, color: "005A9E", underline: true } } : {})
           });
 
-          sl.addText(truncate(item.title, 100), { x: M, y: y + 0.34, w: W - M * 2, h: 0.3, fontFace: "Calibri", fontSize: 13, bold: true, color: CHARCOAL, margin: 0 });
-          sl.addText(item.gccNote || truncate(item.description, 175), { x: M, y: y + 0.62, w: W - M * 2, h: 0.32, fontFace: "Calibri", fontSize: 10.5, color: MUTED, margin: 0 });
+          var textY = y + 0.37;
+          ["title", "body"].forEach(function (type) {
+            var style = DETAIL[type];
+            var lines = row[type];
+            if (!lines.length) return;
+            var height = lines.length * style.lineHeight;
+            sl.addText(lines.join("\n"), {
+              x: M, y: textY, w: W - M * 2, h: height, fontFace: "Calibri", fontSize: style.fontSize,
+              bold: style.bold, color: style.bold ? CHARCOAL : MUTED, lineSpacing: style.lineHeight * 72,
+              margin: 0, valign: "top", wrap: false
+            });
+            textY += height;
+          });
+          y += row.height;
         });
-      }
+        if (data.mcLabel && chunk.some(function (row) { return row.item.kind === "Message Center"; })) {
+          sl.addText(data.mcLabel, {
+            x: M, y: 7.03, w: W - M * 2, h: 0.28, fontFace: "Calibri", fontSize: 10, bold: true, color: NAVY, margin: 0
+          });
+        }
+      });
     });
 
     for (var i = 0; i < data.agencyRefs.length; i += 8) {
@@ -1146,11 +1189,13 @@ import { ROADMAP_HOME, MESSAGE_CENTER, GCC_SCOPES, matchesGcc, normalizeCloudTag
       if (data.stale) bullets.push("Snapshot was more than 3 days old when built. Recheck the official Roadmap before sharing.");
     } else if (data.usingGccMc) {
       bullets.push(
-        "These are real Message Center notices pulled daily from this GCC Moderate tenant via Microsoft Graph, filtered to notices that mention Copilot.",
-        "Notice text is reproduced in full from the tenant's own Message Center. Confirm it is appropriate to share before distributing this deck.",
-        "Status for your organization and any rollout percentage should still be verified in the admin center before announcing anything."
+        data.mcLabel + ". These notices do not come from the reader's organization.",
+        "Notice excerpts are from the configured tenant's Message Center. Confirm they are appropriate to share before distributing this deck.",
+        "Commercial customers: check Health > Message center in your own Microsoft 365 admin center."
       );
       if (data.stale) bullets.push("Snapshot was more than 3 days old when built. Recheck the admin center before sharing.");
+    } else if (data.mcLabel) {
+      bullets.push(data.mcLabel + ". Verify applicability in your own Microsoft 365 admin center.");
     }
     sN.addText(bullets.map(function (b, i) {
       return { text: b, options: { bullet: { code: "2022", color: ICE }, breakLine: i < bullets.length - 1, paraSpaceAfter: 14 } };

@@ -21,7 +21,7 @@ const OUT_PATH = resolve(__dirname, "..", "data", "roadmap.json");
 const BASE = "https://deltapulse.app/api/unified/items";
 const PAGE_SIZE = 100;
 const MAX_PAGES = 80; // safety valve
-const DESC_MAX = 420; // deck renders ~175 chars; keep some headroom, cap payload
+const MC_SUMMARY_MAX = 420;
 
 const MONTHS = {
   january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
@@ -139,7 +139,7 @@ async function main() {
       title: clean(it.title),
       product,
       status: isRoadmap ? clean(it.status) || "Update" : messageStatus(it.tags),
-      description: truncate(isRoadmap ? it.description : it.summary, DESC_MAX),
+      description: isRoadmap ? clean(it.description) : truncate(it.summary, MC_SUMMARY_MAX),
       releaseDate: isRoadmap ? clean(it.releaseDate) || null : null,
       releaseMonth: isRoadmap ? parseReleaseMonth(it.releaseDate) : null,
       createdDate: created || null,

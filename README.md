@@ -17,7 +17,9 @@ feeds into a PowerPoint deck for any date range you pick.
 4. Review the section breakdown, then generate the deck.
 
 The browser asks where to save the file. Deck generation runs entirely on your
-device &mdash; nothing is uploaded.
+device &mdash; nothing is uploaded. PowerPoint exports wrap complete Roadmap
+titles and descriptions across slides as needed. Select an `RM` ID to open the
+matching feature on the official Microsoft 365 Roadmap.
 
 ## For GCC Moderate administrators
 
@@ -53,10 +55,18 @@ coverage. A GCC-specific detail on a shared record can be noted without
 treating the entire rollout as GCC-only (for example, Viva Roadmap #578868).
 The source document is authoritative.
 
-## Real Message Center notices (your own GCC Moderate tenant)
+## Message Center sources
+
+In **All clouds**, the Message Center options use the public DeltaPulse
+aggregate. Those summaries are not the reader's own tenant notices. In GCC
+mode, **Message Center only (GCC Moderate tenant)** uses a separate snapshot
+from the GCC Moderate tenant configured for the site, for GCC Moderate
+customers only. It does not read the visitor's tenant. Commercial customers
+should check their own Microsoft 365 admin center. The source is labeled in
+the deck when it contains Message Center items.
 
 This is a separate, opt-in data source, different from everything else on this
-page. Choose **Sources → Real Message Center (your GCC Moderate tenant)** after
+page. Choose **Sources → Message Center only (GCC Moderate tenant)** after
 selecting a GCC cloud to use it.
 
 - **What it is:** the actual Message Center notices from *this* tenant,
@@ -120,7 +130,7 @@ a Graph app-only token, and calls
 
 To confirm daily refresh on the live page:
 1. Check the **Data** panel for the public snapshot timestamp.
-2. Switch to **Cloud → Applies to GCC Moderate** and **Sources → Real Message Center (your GCC Moderate tenant)**.
+2. Switch to **Cloud → Applies to GCC Moderate** and **Sources → Message Center only (GCC Moderate tenant)**.
 3. Check the status line for the Message Center snapshot time, tenant label, and fetched-record count.
 
 ## Not an official Microsoft deliverable
@@ -147,7 +157,7 @@ To refresh manually, run the workflow from the **Actions** tab, or locally:
 node scripts/fetch-data.mjs
 node scripts/fetch-gcc-roadmap.mjs
 node scripts/fetch-gcc-messagecenter.mjs   # requires GCC_MC_* env vars; see above
-node --test tests/gcc.test.mjs tests/gcc-messagecenter.test.mjs
+node --test tests/*.test.mjs
 ```
 
 ## Sources

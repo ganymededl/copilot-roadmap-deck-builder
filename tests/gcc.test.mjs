@@ -51,7 +51,7 @@ test("snapshot keeps structured dates, excludes non-GCC and checks the source fo
   assert.equal(count, 1);
   assert.equal(item.releaseMonth, "2026-11");
   assert.equal(item.copilotMention, true);
-  assert.equal("description" in item, false);
+  assert.equal(item.description, "GCC only: Adoption by app for Edge and the Microsoft 365 Copilot app.");
   assert.deepEqual(item.platforms, ["Web"]);
   assert.match(item.gccNote, /adoption reporting/);
   assert.equal(normalizeGccRoadmap([{ ...record, description: "Old detail removed" }]).items[0].gccNote, "");

@@ -34,8 +34,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Test GCC filters and normalization
-        run: node --test tests/gcc.test.mjs tests/gcc-messagecenter.test.mjs
+      - name: Test data normalization and deck layout
+        run: node --test tests/*.test.mjs
 
       - name: Fetch Microsoft GCC Roadmap data
         id: gcc
@@ -43,7 +43,8 @@ jobs:
 
       - name: Fetch real GCC Moderate Message Center notices
         id: gcc_mc
-        if: ${{ !cancelled() }}
+        # A code deployment should not pull fresh tenant notices into the public repo.
+        if: ${{ !cancelled() && github.event_name != 'push' }}
         env:
           GCC_MC_TENANT_ID: ${{ secrets.GCC_MC_TENANT_ID }}
           GCC_MC_CLIENT_ID: ${{ secrets.GCC_MC_CLIENT_ID }}

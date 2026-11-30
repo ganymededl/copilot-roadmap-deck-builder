@@ -37,6 +37,7 @@ export function normalizeGccRoadmap(records, generatedAt = new Date().toISOStrin
       status, cloudInstances: clouds,
       releaseMonth: generalAvailabilityDate || null,
       createdDate: created, modifiedDate: modified,
+      description,
       copilotMention: /\bcopilot\b/i.test(description),
       platforms,
       gccNote: gccSpecificNote(id, description),
